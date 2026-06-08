@@ -1,0 +1,157 @@
+>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인공지능 눈 깜빡임 판별기</title>
+    
+    <style>
+        /* 전체 페이지 스타일 설정 */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f3f6;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* 상단 제목 텍스트 스타일 */
+        div:first-of-type {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* 스타트 버튼 스타일 */
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(52, 152, 219, 0.3);
+            transition: all 0.2s ease;
+            margin-bottom: 25px;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(41, 128, 185, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* 웹캠 영역을 담는 상자 스타일 */
+        #webcam-container {
+            background-color: #ffffff;
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+            border: 3px solid #e2e8f0;
+            display: inline-block;
+            margin-bottom: 25px;
+            line-height: 0; /* 캔버스 하단 공백 제거 */
+        }
+
+        /* 웹캠 화면 자체 스타일 (둥근 모서리 적용) */
+        #webcam-container canvas {
+            border-radius: 10px;
+        }
+
+        /* 결과 창 스타일 */
+        #label-container {
+            background-color: #ffffff;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            min-width: 220px;
+        }
+
+        /* 결과 창 안의 텍스트(확률) 스타일 */
+        #label-container div {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 8px 0;
+            padding: 6px 12px;
+            background-color: #f8fafc;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+            text-align: left;
+        }
+    </style>
+</head>
+
+<div>Teachable Machine Image Model</div>
+<button type="button" onclick="init()">Start</button>
+<div id="webcam-container"></div>
+<div id="label-container"></div>
+>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script type="text/javascript">
+
+    const URL = "https://teachablemachine.withgoogle.com/models/sm8a2KzGuB/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    // 1. 버튼을 누르면 처음 init() 실행
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+       
+        const flip = true; // whether to flip the webcam
+        webcam = new tmImage.Webcam(200, 200, flip); // width, height, flip
+        await webcam.setup(); // request access to the webcam
+        await webcam.play();
+       //2. loop함수 동작을 잠깐 예약해둠.
+        window.requestAnimationFrame(loop);
+
+       //3. 화면에 버튼을 눌렀을때 동작으로 div 상자를 추가함.
+        document.getElementById("webcam-container").appendChild(webcam.canvas);
+        labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < maxPredictions; i++) { // and class labels
+            labelContainer.appendChild(document.createElement("div"));
+        }
+    }
+    //4. requestAnimationFrame 예약한 loop 함수를 실행함.
+    async function loop() {
+        webcam.update(); 
+
+        //5. predict 함수가 호출됨.
+        await predict();
+        //7. loop함수 안에서 또다른 lopp함수를 호출하면서
+        //브라우저를 끄기 전까지 계속 무한루프를 실행함.
+        window.requestAnimationFrame(loop);
+    }
+
+    
+    async function predict() {
+
+        //6. 모델이 웹캠의 화면을 예측하는 중요 동작 구현
+
+        const prediction = await model.predict(webcam.canvas);
+        for (let i = 0; i < maxPredictions; i++) {
+            const classPrediction =
+                prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+            labelContainer.childNodes[i].innerHTML = classPrediction;
+        }
+    }
+</script>
